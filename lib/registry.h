@@ -217,12 +217,25 @@ bare_foundation__read_uint32(js_env_t *env, js_value_t *value, const char *name,
 
 /**
  * Read the object for the tag in `value` into `result` and return 0. If `value`
- * is not a number or not a known tag, throw a JavaScript error that mentions
- * `name` and return -1.
+ * is not a tag, such as `null`, throw a `TypeError` that mentions `name`, and if
+ * it is not a known tag, an `Error`, and return -1.
  */
 static int
 bare_foundation_read_tag(js_env_t *env, bare_foundation_registry_t *registry, js_value_t *value, const char *name, void **result) {
   int err;
+
+  // JavaScript passes the tag of an object, so anything else, such as `null`,
+  // is a missing object.
+  bool is;
+  err = js_is_number(env, value, &is);
+  assert(err == 0);
+
+  if (!is) {
+    err = js_throw_type_errorf(env, NULL, "Expected an object for '%s'", name);
+    assert(err == 0);
+
+    return -1;
+  }
 
   uint32_t tag;
   err = bare_foundation__read_uint32(env, value, name, &tag);
