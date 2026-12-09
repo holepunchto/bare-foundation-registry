@@ -165,6 +165,32 @@ class Box {
 }
 ```
 
+An addon that returns an object of another addon gives JavaScript the wrapper class of that addon. The class takes a handle through the `registry.from` symbol and returns its wrapper:
+
+```js
+const registry = require('bare-foundation-registry')
+
+class Label {
+  // ...
+
+  static [registry.from](handle) {
+    return wrap(binding.adopt(handle))
+  }
+}
+```
+
+The other addon wraps the tag it got from native code with that class. The wrapper is claimed in its own registry too, so it gets the same wrapper back the next time:
+
+```js
+const { Label } = require('label-addon')
+
+class Box {
+  get child() {
+    return registry.wrap(binding, binding.boxChild(this._tag), Label)
+  }
+}
+```
+
 ## License
 
 Apache-2.0
