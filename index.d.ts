@@ -70,3 +70,38 @@ export function adopt(binding: Binding, object: null | undefined): null
  */
 export function wrap<T extends Wrapper>(binding: Binding, tag: number, Class: WrapperClass<T>): T
 export function wrap(binding: Binding, tag: null, Class: WrapperClass): null
+
+/**
+ * A value that crosses into Foundation. A `URL` becomes an `NSURL`, an array an `NSArray`, a plain
+ * object an `NSDictionary`, `null` an `NSNull`, and a wrapper from any addon its object.
+ */
+export type Value = string | number | boolean | null | URL | Wrapper | Value[] | Dictionary
+
+/** An `NSDictionary` with string keys. */
+export interface Dictionary {
+  [key: string]: Value
+}
+
+/** A value encoded for `values.h`. Only native code can read it. */
+export interface Encoded {}
+
+/**
+ * Encode `value` for `bare_foundation_read_value()` of `values.h`. A wrapper is adopted into the
+ * registry of `binding`.
+ * @throws A `TypeError`, naming `name`, for a value that does not cross.
+ */
+export function toValue(binding: Binding, value: Value, name: string): Encoded
+
+/**
+ * Encode `object` for `bare_foundation_read_dictionary()` of `values.h`.
+ * @throws A `TypeError`, naming `name`, when `object` is not a plain object or holds a value that
+ * does not cross.
+ */
+export function toDictionary(binding: Binding, object: Dictionary, name: string): Encoded
+
+/** Encode `object` for `bare_foundation_read_nullable_dictionary()` of `values.h`. */
+export function toNullableDictionary(
+  binding: Binding,
+  object: Dictionary | null,
+  name: string
+): Encoded | null

@@ -57,3 +57,61 @@ exports.wrap = function wrap(binding, tag, Class) {
 
   return object
 }
+
+// The kinds of value that `values.h` tells apart.
+const VALUE = 0
+const OBJECT = 1
+const URL_KIND = 2
+const ARRAY = 3
+const DICTIONARY = 4
+
+// A value crosses as its kind and a payload. A wrapper from any addon crosses
+// as its object, adopted into the registry of `binding`, a `URL` as an `NSURL`,
+// an array as an `NSArray` and a plain object as an `NSDictionary`.
+exports.toValue = function toValue(binding, value, name) {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return [VALUE, value]
+  }
+
+  if (typeof value === 'object') {
+    if (value instanceof URL) return [URL_KIND, value.href]
+
+    if (Array.isArray(value)) {
+      return [ARRAY, value.map((element) => toValue(binding, element, name))]
+    }
+
+    if (handle in value) return [OBJECT, exports.adopt(binding, value)]
+
+    if (isPlainObject(value)) return [DICTIONARY, toDictionary(binding, value, name)]
+  }
+
+  throw new TypeError(
+    `Expected a string, number, boolean, null, URL, array, plain object or wrapper for '${name}'`
+  )
+}
+
+// A dictionary crosses as `[key, kind, payload]` entries.
+exports.toDictionary = function toDictionary(binding, object, name) {
+  if (typeof object !== 'object' || object === null || !isPlainObject(object)) {
+    throw new TypeError(`Expected a plain object for '${name}'`)
+  }
+
+  return Object.entries(object).map(([key, value]) => [key, ...toValue(binding, value, key)])
+}
+
+exports.toNullableDictionary = function toNullableDictionary(binding, object, name) {
+  return object === null ? null : toDictionary(binding, object, name)
+}
+
+const { toValue, toDictionary } = exports
+
+function isPlainObject(value) {
+  const prototype = Object.getPrototypeOf(value)
+
+  return prototype === Object.prototype || prototype === null
+}
