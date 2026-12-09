@@ -1,5 +1,6 @@
 const tag = (exports.tag = Symbol.for('bare.foundation.tag'))
 const handle = (exports.handle = Symbol.for('bare.foundation.handle'))
+const from = (exports.from = Symbol.for('bare.foundation.from'))
 
 const adopted = Symbol('bare.foundation.adopted')
 
@@ -34,4 +35,25 @@ exports.adopt = function adopt(binding, object) {
   })
 
   return adoptedTag
+}
+
+exports.wrap = function wrap(binding, tag, Class) {
+  if (tag === null) return null
+
+  const existing = binding.wrapper(tag)
+
+  if (existing !== null) return existing
+
+  const object = Class[from](binding.handle(tag))
+
+  // As for an adopted object, claiming makes our addon hand back this wrapper
+  // from now on.
+  const token = binding.claim(tag, object)
+
+  Object.defineProperty(object, adopted, {
+    value: { binding, tag, token },
+    configurable: true
+  })
+
+  return object
 }

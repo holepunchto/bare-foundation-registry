@@ -10,6 +10,18 @@ export const tag: unique symbol
  */
 export const handle: unique symbol
 
+/**
+ * The symbol of the static method that a wrapper class of one addon offers other addons, so they
+ * can give JavaScript its wrappers for objects they return. The method takes a handle and returns
+ * the wrapper. All addons that use this module share it, as `Symbol.for('bare.foundation.from')`.
+ */
+export const from: unique symbol
+
+/** A wrapper class that other addons may return objects of. */
+export interface WrapperClass<T extends Wrapper = Wrapper> {
+  [from](handle: Handle): T
+}
+
 /** A Foundation object on its way from one addon to another. Only native code can read it. */
 export interface Handle {}
 
@@ -50,3 +62,11 @@ export interface Binding {
  */
 export function adopt(binding: Binding, object: Wrapper): number
 export function adopt(binding: Binding, object: null | undefined): null
+
+/**
+ * Return the wrapper of `tag` in the registry of `binding`, for an object that belongs to
+ * another addon. If there is none yet, make one with `Class` from that addon, and claim it, so
+ * that `binding` hands it back from now on.
+ */
+export function wrap<T extends Wrapper>(binding: Binding, tag: number, Class: WrapperClass<T>): T
+export function wrap(binding: Binding, tag: null, Class: WrapperClass): null
