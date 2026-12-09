@@ -6,7 +6,7 @@ An addon does not give JavaScript a pointer to an object. It gives it a number, 
 
 Every addon has its own registry, so a tag only means something to the addon that made it. To pass an object to another addon, you turn it into a handle, and the other addon adopts the handle into its own registry.
 
-The module has two parts: `registry.h` for the native code of an addon, and a JavaScript module for its JavaScript code.
+The module has two parts: `registry.h` and `values.h` for the native code of an addon, and a JavaScript module for its JavaScript code.
 
 ```
 npm i bare-foundation-registry
@@ -187,6 +187,40 @@ const { Label } = require('label-addon')
 class Box {
   get child() {
     return registry.wrap(binding, binding.boxChild(this._tag), Label)
+  }
+}
+```
+
+### Passing values
+
+A value that goes into an `NSDictionary` or an `NSArray`, such as the user info of a notification, crosses the way it does in `bare-foundation`. A string, number or boolean crosses as itself, `null` as `NSNull`, a `URL` as an `NSURL`, an array as an `NSArray`, a plain object as an `NSDictionary`, and a wrapper from any addon as its object. Any other value throws a `TypeError`. JavaScript encodes the value for the registry of the addon:
+
+```js
+const binding = require('./binding')
+const registry = require('bare-foundation-registry')
+
+class Box {
+  set userInfo(userInfo) {
+    binding.boxSetUserInfo(this._tag, registry.toNullableDictionary(binding, userInfo, 'userInfo'))
+  }
+}
+```
+
+Native code reads it with `values.h`:
+
+```objc
+#import "values.h"
+
+NSDictionary *user_info;
+if (bare_foundation_read_nullable_dictionary(env, registry, argv[1], &user_info) < 0) return NULL;
+```
+
+A value goes back the other way with `bare_foundation_from_value()` or `bare_foundation_from_dictionary()`. Each takes a JavaScript function that it calls with the tag of an object that is not a string, number, boolean, URL, array, dictionary or struct, and that returns its wrapper:
+
+```js
+class Box {
+  get userInfo() {
+    return binding.boxUserInfo(this._tag, (tag) => registry.wrap(binding, tag, FoundationObject))
   }
 }
 ```

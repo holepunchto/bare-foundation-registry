@@ -8,7 +8,8 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
-    "./registry.h": "./lib/registry.h"
+    "./registry.h": "./lib/registry.h",
+    "./values.h": "./lib/values.h"
   },
   "files": [
     "index.js",

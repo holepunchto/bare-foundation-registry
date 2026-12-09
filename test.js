@@ -82,3 +82,16 @@ test('an object already wrapped by its owner keeps its wrapper', (t) => {
 
   t.is(registry.wrap(other, other.tag(object), Wrapper), wrapper)
 })
+
+test('a value that does not cross throws, naming where it was', (t) => {
+  const binding = addon()
+
+  t.exception.all(() => registry.toValue(binding, new Date(), 'date'), /'date'/)
+  t.exception.all(
+    () => registry.toDictionary(binding, { nested: { when: new Date() } }, 'info'),
+    /'when'/
+  )
+  t.exception.all(() => registry.toDictionary(binding, [], 'info'), /'info'/)
+  t.exception.all(() => registry.toNullableDictionary(binding, 5, 'info'), TypeError)
+  t.is(registry.toNullableDictionary(binding, null, 'info'), null)
+})
