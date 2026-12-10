@@ -58,10 +58,11 @@ export interface Binding {
 /**
  * Return the tag of `object` in the registry of `binding`. If `object` belongs to another
  * addon, take its handle and adopt it into the registry of `binding` first.
- * @throws A `TypeError` when `object` has no handle.
+ * @throws A `TypeError` when `object` is neither an object nor `null`, or has no handle. The
+ * message names it `name`.
  */
-export function adopt(binding: Binding, object: Wrapper): number
-export function adopt(binding: Binding, object: null | undefined): null
+export function adopt(binding: Binding, object: Wrapper, name?: string): number
+export function adopt(binding: Binding, object: null, name?: string): null
 
 /**
  * Return the wrapper of `tag` in the registry of `binding`, for an object that belongs to
@@ -86,11 +87,16 @@ export interface Dictionary {
 export interface Encoded {}
 
 /**
- * Encode `value` for `bare_foundation_read_value()` of `values.h`. A wrapper is adopted into the
+ * Encode `value` for `bare_foundation_read_value()` of `values.h`, as its kind and a payload. Pass
+ * both to native code, such as by spreading them into the arguments. A wrapper is adopted into the
  * registry of `binding`.
  * @throws A `TypeError`, naming `name`, for a value that does not cross.
  */
-export function toValue(binding: Binding, value: Value, name: string): Encoded
+export function toValue(
+  binding: Binding,
+  value: Value,
+  name: string
+): readonly [kind: number, payload: unknown]
 
 /**
  * Encode `object` for `bare_foundation_read_dictionary()` of `values.h`.

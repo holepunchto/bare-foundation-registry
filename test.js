@@ -95,3 +95,10 @@ test('a value that does not cross throws, naming where it was', (t) => {
   t.exception.all(() => registry.toNullableDictionary(binding, 5, 'info'), TypeError)
   t.is(registry.toNullableDictionary(binding, null, 'info'), null)
 })
+
+test('only null stands for nil', (t) => {
+  const binding = addon()
+
+  t.is(registry.adopt(binding, null), null)
+  t.exception.all(() => registry.adopt(binding, undefined, 'view'), /'view'/)
+})

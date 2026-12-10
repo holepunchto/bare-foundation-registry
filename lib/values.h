@@ -60,6 +60,35 @@ bare_foundation__values_read_string(js_env_t *env, js_value_t *value, const char
   return 0;
 }
 
+// A string as a JavaScript string, or `null` for `nil`. It crosses as UTF-16,
+// as `UTF8String` is `NULL` for a string that holds an unpaired surrogate.
+static js_value_t *
+bare_foundation_from_string(js_env_t *env, NSString *string) {
+  int err;
+
+  js_value_t *result;
+
+  if (string == nil) {
+    err = js_get_null(env, &result);
+    assert(err == 0);
+
+    return result;
+  }
+
+  NSUInteger len = string.length;
+
+  unichar *data = malloc(MAX(len, 1) * sizeof(unichar));
+
+  [string getCharacters:data range:NSMakeRange(0, len)];
+
+  err = js_create_string_utf16le(env, (const utf16_t *) data, len, &result);
+  assert(err == 0);
+
+  free(data);
+
+  return result;
+}
+
 static int
 bare_foundation_read_dictionary(js_env_t *env, bare_foundation_registry_t *registry, js_value_t *value, NSDictionary<NSString *, id> **result);
 
@@ -91,7 +120,17 @@ bare_foundation_read_value(js_env_t *env, bare_foundation_registry_t *registry, 
     err = bare_foundation__values_read_string(env, payload, name, &string);
     if (err < 0) return err;
 
-    *result = [NSURL URLWithString:string];
+    NSURL *url = [NSURL URLWithString:string];
+
+    // Foundation parses fewer URLs than `URL` does before macOS 14 and iOS 17.
+    if (url == nil) {
+      err = js_throw_type_errorf(env, NULL, "Foundation cannot parse the URL for '%s'", name);
+      assert(err == 0);
+
+      return -1;
+    }
+
+    *result = url;
 
     return 0;
   }
@@ -251,8 +290,7 @@ bare_foundation_from_value(js_env_t *env, bare_foundation_registry_t *registry, 
     err = js_get_null(env, &result);
     assert(err == 0);
   } else if ([value isKindOfClass:[NSString class]]) {
-    err = js_create_string_utf8(env, (const utf8_t *) [value UTF8String], -1, &result);
-    assert(err == 0);
+    result = bare_foundation_from_string(env, value);
   } else if ([value isKindOfClass:[NSNumber class]]) {
     if (CFGetTypeID((__bridge CFTypeRef) value) == CFBooleanGetTypeID()) {
       err = js_get_boolean(env, [value boolValue], &result);
@@ -289,7 +327,10 @@ bare_foundation_from_value(js_env_t *env, bare_foundation_registry_t *registry, 
     NSRange range = [value rangeValue];
 
     const char *names[] = {"location", "length"};
-    const double values[] = {range.location, range.length};
+    const double values[] = {
+      range.location == NSNotFound ? -1 : (double) range.location,
+      range.length == NSNotFound ? -1 : (double) range.length,
+    };
 
     result = bare_foundation__values_from_numbers(env, names, values, 2);
   } else if ([value isKindOfClass:[NSURL class]]) {
@@ -301,9 +342,7 @@ bare_foundation_from_value(js_env_t *env, bare_foundation_registry_t *registry, 
     err = js_get_named_property(env, global, "URL", &constructor);
     assert(err == 0);
 
-    js_value_t *href;
-    err = js_create_string_utf8(env, (const utf8_t *) [value absoluteString].UTF8String, -1, &href);
-    assert(err == 0);
+    js_value_t *href = bare_foundation_from_string(env, [value absoluteString]);
 
     err = js_new_instance(env, constructor, 1, &href, &result);
     if (err < 0) return NULL;
@@ -354,7 +393,7 @@ bare_foundation_from_dictionary(js_env_t *env, bare_foundation_registry_t *regis
 
     if (value == NULL) return NULL;
 
-    err = js_set_named_property(env, result, [key UTF8String], value);
+    err = js_set_property(env, result, bare_foundation_from_string(env, key), value);
     assert(err == 0);
   }
 

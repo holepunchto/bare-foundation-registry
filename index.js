@@ -4,8 +4,12 @@ const from = (exports.from = Symbol.for('bare.foundation.from'))
 
 const adopted = Symbol('bare.foundation.adopted')
 
-exports.adopt = function adopt(binding, object) {
-  if (object === null || object === undefined) return null
+exports.adopt = function adopt(binding, object, name = 'object') {
+  if (object === null) return null
+
+  if (typeof object !== 'object') {
+    throw new TypeError(`Expected an object or null for '${name}'`)
+  }
 
   // Objects from other addons have a tag too, but it means something else
   // there. The tag is only ours if our registry maps it back to this object.

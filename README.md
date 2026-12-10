@@ -215,6 +215,21 @@ NSDictionary *user_info;
 if (bare_foundation_read_nullable_dictionary(env, registry, argv[1], &user_info) < 0) return NULL;
 ```
 
+A single value, such as the value of one attribute, crosses as two arguments, its kind and a payload. `toValue()` returns both, and native code reads them with `bare_foundation_read_value()`:
+
+```js
+class Box {
+  setValue(key, value) {
+    binding.boxSetValue(this._tag, key, ...registry.toValue(binding, value, key))
+  }
+}
+```
+
+```objc
+id value;
+if (bare_foundation_read_value(env, registry, argv[2], argv[3], "value", &value) < 0) return NULL;
+```
+
 A value goes back the other way with `bare_foundation_from_value()` or `bare_foundation_from_dictionary()`. Each takes a JavaScript function that it calls with the tag of an object that is not a string, number, boolean, URL, array, dictionary or struct, and that returns its wrapper:
 
 ```js
@@ -224,6 +239,8 @@ class Box {
   }
 }
 ```
+
+A string goes back with `bare_foundation_from_string()`, which gives `null` for `nil`. It copies the string as UTF-16, so it also works for a string that `UTF8String` cannot convert.
 
 ## License
 
