@@ -18,26 +18,23 @@ enum {
   bare_foundation__kind_dictionary = 4,
 };
 
+// A JavaScript string as an `NSString`, which the caller must have checked is a
+// string. It crosses as UTF-16, so an unpaired surrogate and a NUL stay as
+// they are.
 static NSString *
-bare_foundation__values_to_string(js_env_t *env, js_value_t *value) {
+bare_foundation_to_string(js_env_t *env, js_value_t *value) {
   int err;
 
   size_t len;
-  err = js_get_value_string_utf8(env, value, NULL, 0, &len);
+  err = js_get_value_string_utf16le(env, value, NULL, 0, &len);
   assert(err == 0);
 
-  len += 1 /* NULL */;
+  unichar *data = malloc(MAX(len, 1) * sizeof(unichar));
 
-  char *data = malloc(len);
-
-  err = js_get_value_string_utf8(env, value, (utf8_t *) data, len, &len);
+  err = js_get_value_string_utf16le(env, value, (utf16_t *) data, len, NULL);
   assert(err == 0);
 
-  NSString *result = [[[NSString alloc] initWithBytes:data length:len encoding:NSUTF8StringEncoding] autorelease];
-
-  free(data);
-
-  return result;
+  return [[[NSString alloc] initWithCharactersNoCopy:data length:len freeWhenDone:YES] autorelease];
 }
 
 static int
@@ -55,7 +52,7 @@ bare_foundation__values_read_string(js_env_t *env, js_value_t *value, const char
     return -1;
   }
 
-  *result = bare_foundation__values_to_string(env, value);
+  *result = bare_foundation_to_string(env, value);
 
   return 0;
 }
@@ -172,7 +169,7 @@ bare_foundation_read_value(js_env_t *env, bare_foundation_registry_t *registry, 
   assert(err == 0);
 
   if (t == js_string) {
-    *result = bare_foundation__values_to_string(env, payload);
+    *result = bare_foundation_to_string(env, payload);
   } else if (t == js_number) {
     double number;
     err = js_get_value_double(env, payload, &number);
@@ -224,7 +221,7 @@ bare_foundation_read_dictionary(js_env_t *env, bare_foundation_registry_t *regis
     if (err < 0) return err;
 
     id element;
-    err = bare_foundation_read_value(env, registry, kind, payload, name.UTF8String, &element);
+    err = bare_foundation_read_value(env, registry, kind, payload, name.UTF8String ?: "", &element);
     if (err < 0) return err;
 
     dictionary[name] = element;

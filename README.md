@@ -240,7 +240,7 @@ class Box {
 }
 ```
 
-A string goes back with `bare_foundation_from_string()`, which gives `null` for `nil`. It copies the string as UTF-16, so it also works for a string that `UTF8String` cannot convert.
+A string comes in with `bare_foundation_to_string()`, which takes a value that you have checked is a string, and goes back with `bare_foundation_from_string()`, which gives `null` for `nil`. Both copy the string as UTF-16, so they also work for a string that holds an unpaired surrogate or a NUL.
 
 ## License
 
